@@ -142,42 +142,8 @@ jobs:
       - name: Extract Libraries.zip into PascalABCNET
         shell: pwsh
         run: |
-          # Find every project that references ..\..\PascalABCNET\bin\.
-          $projectFiles = Get-ChildItem -Path $env:GITHUB_WORKSPACE -Recurse -Filter "*.csproj" |
-            Where-Object {
-              $content = Get-Content $_.FullName -Raw
-              $content -match "\.\.[\\/]\.\.[\\/]PascalABCNET[\\/]bin[\\/]"
-            }
-
-          if (-not $projectFiles) {
-            throw "No .csproj file was found with references to ..\..\PascalABCNET\bin\. Check your HintPath values."
-          }
-
-          $targetPaths = New-Object System.Collections.Generic.HashSet[string]
-
-          foreach ($project in $projectFiles) {
-            $projectDir = Split-Path $project.FullName -Parent
-
-            # Resolve ..\..\PascalABCNET relative to the .csproj directory.
-            $targetPascalABCNET = [System.IO.Path]::GetFullPath(
-              (Join-Path $projectDir "..\..\PascalABCNET")
-            )
-
-            [void]$targetPaths.Add($targetPascalABCNET)
-
-            Write-Host "Project file:"
-            Write-Host $project.FullName
-            Write-Host "Expected PascalABCNET folder:"
-            Write-Host $targetPascalABCNET
-          }
-
-          foreach ($target in $targetPaths) {
-            New-Item -ItemType Directory -Force -Path $target | Out-Null
-
+          $target = Join-Path $env:RUNNER_TEMP "PascalABCNET"
             $targetBin = Join-Path $target "bin"
-            if (Test-Path $targetBin) {
-              Remove-Item $targetBin -Recurse -Force
-            }
 
             # Libraries.zip contains a top-level bin folder, so extracting into
             # PascalABCNET produces PascalABCNET\bin\...
@@ -190,12 +156,7 @@ jobs:
               throw "Libraries.zip did not produce the expected PascalABCNET\bin folder at $targetBin."
             }
 
-            Write-Host "Extracted private libraries to:"
-            Write-Host $target
-
-            Write-Host "PascalABCNET contents:"
-            Get-ChildItem -Path $target -Recurse
-          }
+          Add-Content -Path $env:GITHUB_ENV -Value "PascalABCNETPath=$targetBin"
 
       - name: Set nightly build metadata
         shell: pwsh
@@ -246,6 +207,7 @@ jobs:
             /p:Configuration=$env:CONFIGURATION `
             /p:Platform="Any CPU" `
             /p:TargetFrameworkVersion=v4.8 `
+            "/p:PascalABCNETPath=$env:PascalABCNETPath" `
             /verbosity:minimal
 
       - name: Create package folder
